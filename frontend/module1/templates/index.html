@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoScan AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <header>
+        <h1>AutoScan AI</h1>
+        <p>Intelligent Vehicle Damage Inspection System</p>
+    </header>
+
+    <main>
+        <section class="card">
+            <h2>Vehicle Information</h2>
+
+            <form id="inspectionForm">
+
+                <label for="plate">Vehicle Plate Number</label>
+                <input type="text" id="plate" name="plate"
+                       placeholder="Example: JXX 1234" required>
+
+                <label for="model">Vehicle Model</label>
+                <input type="text" id="model" name="model"
+                       placeholder="Example: Proton S70" required>
+
+                <label for="inspectionType">Inspection Type</label>
+                <select id="inspectionType" name="inspection_type" required>
+                    <option value="">Select Inspection Type</option>
+                    <option value="checkout">Checkout Inspection</option>
+                    <option value="return">Return Inspection</option>
+                </select>
+
+                <h2>Guided Video Capture</h2>
+
+                <p>Use your smartphone camera or upload a clear video of each vehicle zone.</p>
+
+                <div class="zone">
+                    <h3>Recording Guidelines</h3>
+                    <p>Ensure sufficient lighting.</p>
+                    <p>Keep your smartphone steady.</p>
+                    <p>Move slowly around the vehicle.</p>
+                    <p>Record each zone for approximately 5–10 seconds.</p>
+                    <p>Ensure the entire vehicle zone is visible.</p>
+                </div>
+
+                <div class="zone">
+                    <h3>1. Front View</h3>
+                    <p>Capture the bonnet and front bumper.</p>
+                    <input type="file" name="front"
+                           accept="video/*"
+                           capture="environment" required>
+                </div>
+
+                <div class="zone">
+                    <h3>2. Left Side</h3>
+                    <p>Capture the left doors and fenders.</p>
+                    <input type="file" name="left"
+                           accept="video/*"
+                           capture="environment" required>
+                </div>
+
+                <div class="zone">
+                    <h3>3. Right Side</h3>
+                    <p>Capture the right doors and fenders.</p>
+                    <input type="file" name="right"
+                           accept="video/*"
+                           capture="environment" required>
+                </div>
+
+                <div class="zone">
+                    <h3>4. Rear View</h3>
+                    <p>Capture the boot and rear bumper.</p>
+                    <input type="file" name="rear"
+                           accept="video/*"
+                           capture="environment" required>
+                </div>
+
+                <div class="zone">
+                    <h3>5. Upper View</h3>
+                    <p>Capture the roof of the vehicle.</p>
+                    <input type="file" name="upper"
+                           accept="video/*"
+                           capture="environment" required>
+                </div>
+
+                <button type="submit">
+                    Start AI Inspection
+                </button>
+
+            </form>
+
+            <div id="status" role="status"></div>
+
+        </section>
+    </main>
+
+    <footer>
+        <p>AutoScan AI | Workshop II | Group 5</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+
+</body>
+</html>
