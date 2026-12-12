@@ -1,0 +1,24 @@
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Local databases & generated PDFs
+*.db
+backend/reports/*.pdf
+shared_outputs/
+
+# Runtime uploads, extracted frames & YOLO test runs
+frontend/module1/uploads/
+frontend/module1/frames/
+frontend/module1/static/results/
+runs/
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
