@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoScan AI | Vehicle Damage Inspection</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <div class="brand-badge">AS</div>
+                <div>
+                    <h1>AutoScan <span class="amber">AI</span></h1>
+                    <p>Intelligent Vehicle Damage Inspection</p>
+                </div>
+            </div>
+
+            <nav class="nav-tabs" aria-label="Primary Navigation">
+                <button type="button" class="tab-btn active" data-tab="inspectTab">
+                    New Inspection
+                </button>
+                <button type="button" class="tab-btn" data-tab="historyTab">
+                    Inspection History
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+
+        <!-- TAB 1: NEW INSPECTION -->
+        <section id="inspectTab" class="tab-panel active">
+            <form id="inspectionForm" class="stack-lg">
+
+                <!-- Vehicle Information Card -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="step-pill">STEP 1</span>
+                        <h2>Vehicle Information</h2>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="plate">Vehicle Plate Number</label>
+                            <input type="text" id="plate" name="plate"
+                                   placeholder="e.g. JXX 1234" autocomplete="off" required>
+                        </div>
+
+                        <div class="field">
+                            <label for="model">Vehicle Model</label>
+                            <input type="text" id="model" name="model"
+                                   placeholder="e.g. Proton S70" required>
+                        </div>
+
+                        <div class="field field-full">
+                            <label for="inspectionType">Inspection Type</label>
+                            <select id="inspectionType" name="inspection_type" required>
+                                <option value="">Select Inspection Type</option>
+                                <option value="checkout">Checkout Inspection (Baseline)</option>
+                                <option value="return">Return Inspection (Compare vs. Checkout)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Live Plate Validation Hint for Return Inspections -->
+                    <div id="plateCheckHint" class="plate-hint hidden"></div>
+                </div>
+
+                <!-- 5-Zone Video Capture Card -->
+                <div class="card">
+                    <div class="card-header-row">
+                        <div class="card-header">
+                            <span class="step-pill">STEP 2</span>
+                            <h2>5-Zone Guided Capture</h2>
+                        </div>
+                        <span id="zoneProgressText" class="progress-badge">0 / 5 Ready</span>
+                    </div>
+
+                    <div class="progress-track">
+                        <div id="zoneProgressBar" class="progress-fill" style="width: 0%;"></div>
+                    </div>
+
+                    <details class="guidelines">
+                        <summary>Recording Guidelines (5–10 sec per zone)</summary>
+                        <ul>
+                            <li>Record in even, well-lit conditions and avoid harsh glare.</li>
+                            <li>Hold the phone steady and pan slowly across the entire zone.</li>
+                            <li>Keep each clip around 5–10 seconds for clean 2 FPS extraction.</li>
+                        </ul>
+                    </details>
+
+                    <div class="zones-grid">
+                        <label class="zone-card" data-zone-card="front">
+                            <div class="zone-top">
+                                <span class="zone-index">01</span>
+                                <span class="zone-status" data-zone-status="front">Pending</span>
+                            </div>
+                            <h3>Front View</h3>
+                            <p>Bonnet, grille, headlights &amp; front bumper.</p>
+                            <input type="file" name="front" accept="video/*" capture="environment" required>
+                            <span class="file-meta" data-zone-file="front">Tap to record or upload</span>
+                        </label>
+
+                        <label class="zone-card" data-zone-card="left">
+                            <div class="zone-top">
+                                <span class="zone-index">02</span>
+                                <span class="zone-status" data-zone-status="left">Pending</span>
+                            </div>
+                            <h3>Left Side</h3>
+                            <p>Left fenders, doors, mirrors &amp; side skirts.</p>
+                            <input type="file" name="left" accept="video/*" capture="environment" required>
+                            <span class="file-meta" data-zone-file="left">Tap to record or upload</span>
+                        </label>
+
+                        <label class="zone-card" data-zone-card="right">
+                            <div class="zone-top">
+                                <span class="zone-index">03</span>
+                                <span class="zone-status" data-zone-status="right">Pending</span>
+                            </div>
+                            <h3>Right Side</h3>
+                            <p>Right fenders, doors, mirrors &amp; side skirts.</p>
+                            <input type="file" name="right" accept="video/*" capture="environment" required>
+                            <span class="file-meta" data-zone-file="right">Tap to record or upload</span>
+                        </label>
+
+                        <label class="zone-card" data-zone-card="rear">
+                            <div class="zone-top">
+                                <span class="zone-index">04</span>
+                                <span class="zone-status" data-zone-status="rear">Pending</span>
+                            </div>
+                            <h3>Rear View</h3>
+                            <p>Boot, taillights, rear glass &amp; rear bumper.</p>
+                            <input type="file" name="rear" accept="video/*" capture="environment" required>
+                            <span class="file-meta" data-zone-file="rear">Tap to record or upload</span>
+                        </label>
+
+                        <label class="zone-card" data-zone-card="upper">
+                            <div class="zone-top">
+                                <span class="zone-index">05</span>
+                                <span class="zone-status" data-zone-status="upper">Pending</span>
+                            </div>
+                            <h3>Upper View</h3>
+                            <p>Roof panel, pillars &amp; upper windshield edge.</p>
+                            <input type="file" name="upper" accept="video/*" capture="environment" required>
+                            <span class="file-meta" data-zone-file="upper">Tap to record or upload</span>
+                        </label>
+                    </div>
+
+                    <button type="submit" id="submitBtn" class="btn-primary">
+                        Start AI Inspection
+                    </button>
+                </div>
+
+            </form>
+
+            <!-- Live Processing / Report Container -->
+            <div id="status" role="status" class="report-container"></div>
+        </section>
+
+        <!-- TAB 2: INSPECTION HISTORY -->
+        <section id="historyTab" class="tab-panel">
+            <div class="card">
+                <div class="card-header-row">
+                    <div class="card-header">
+                        <span class="step-pill">DATABASE</span>
+                        <h2>Inspection History</h2>
+                    </div>
+                    <button type="button" id="refreshHistoryBtn" class="btn-ghost">
+                        Refresh Recent
+                    </button>
+                </div>
+
+                <form id="historySearchForm" class="search-bar">
+                    <input type="text" id="historyPlateInput"
+                           placeholder="Search by Plate Number (e.g. JXX 1234)" autocomplete="off">
+                    <button type="submit" class="btn-secondary">Search Plate</button>
+                </form>
+
+                <div id="historyList" class="history-list">
+                    <p class="muted">Loading recent inspections...</p>
+                </div>
+            </div>
+
+            <div id="historyDetail" class="report-container"></div>
+        </section>
+
+    </main>
+
+    <!-- Image Zoom Lightbox -->
+    <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
+        <button type="button" id="lightboxClose" class="lightbox-close" aria-label="Close preview">&times;</button>
+        <img id="lightboxImg" src="" alt="Annotated defect zoom preview">
+        <p id="lightboxCaption"></p>
+    </div>
+
+    <footer class="footer">
+        <p>AutoScan AI &bull; Workshop II &bull; Group 5</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+
+</body>
+</html>
