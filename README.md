@@ -1,7 +1,7 @@
 # AutoScan AI — Intelligent Vehicle Exterior Damage Inspection & Cost Estimation System
 
 **BAXU3923 Workshop II (Group 5) — Universiti Teknikal Malaysia Melaka (UTeM)**  
-Supervised by **Dr. Akhtar** | Developed by **Eugene How** & **Mohamad Syukri**
+Supervised by **Dr. Akhtar** | Developed by **BAXI Group 5**
 
 AutoScan AI is an automated rental-vehicle inspection system that combines **YOLOv11 instance segmentation (`YOLO11m-seg`)**, **SQLite baseline comparison**, and a **Mamdani Fuzzy Inference System (FIS)** to detect exterior damage across 5 vehicle zones, separate newly incurred damage from pre-existing wear, estimate repair costs in Malaysian Ringgit (RM), and generate downloadable PDF inspection certificates.
 
