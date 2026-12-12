@@ -99,16 +99,16 @@ AutoScan-AI/
 
 ### Step 1: Clone the Repository
 ```bash
-git clone [https://github.com/Eugene550/AutoScan-AI.git](https://github.com/Eugene550/AutoScan-AI.git)
+git clone https://github.com/Eugene550/AutoScan-AI.git
 cd AutoScan-AI
 ```
 
 ### Step 2: Accept Anaconda Terms of Service (First-Time Conda Setup Only)
 If Conda prompts for Terms of Service acceptance when creating an environment, run:
 ```bash
-conda tos accept --override-channels --channel [https://repo.anaconda.com/pkgs/main](https://repo.anaconda.com/pkgs/main)
-conda tos accept --override-channels --channel [https://repo.anaconda.com/pkgs/r](https://repo.anaconda.com/pkgs/r)
-conda tos accept --override-channels --channel [https://repo.anaconda.com/pkgs/msys2](https://repo.anaconda.com/pkgs/msys2)
+conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
+conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
+conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/msys2
 ```
 
 ### Step 3: Create & Activate the Python 3.11 Conda Environment
@@ -140,7 +140,7 @@ python -m backend.fuzzy.pdf_generator
 
 ## Running the Application
 
-### Option A: Run the Full Web Application (Module 1 — Flask)
+### Run the Full Web Application (Module 1 — Flask)
 From the root `AutoScan-AI/` directory (with the `yolo11` environment active):
 ```bash
 cd frontend/module1
@@ -149,19 +149,3 @@ python app.py
 - **Local Browser:** Open `http://127.0.0.1:5000`
 - **Mobile Phone (same Wi-Fi / hotspot):** Open `http://<YOUR_LAPTOP_LOCAL_IP>:5000`
 - **Public HTTPS Access (Optional):** Run `cloudflared tunnel --url http://127.0.0.1:5000` in a second terminal to generate a shareable `https://...trycloudflare.com` URL.
-
-### Option B: Run the Backend REST API & Swagger UI (Modules 2–4 — FastAPI)
-From the root `AutoScan-AI/` directory:
-```bash
-uvicorn backend.main:app --reload
-```
-Open **`http://127.0.0.1:8000/docs`** in your browser to test the REST endpoints directly.
-
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/health` | Verify server status, database path, and loaded 6 YOLO classes |
-| `POST` | `/predict` | Run YOLOv11-seg inference and return structured JSON bounding boxes |
-| `POST` | `/predict/image` | Run YOLOv11-seg inference and return an annotated PNG with segmentation masks |
-| `POST` | `/inspect/checkout` | **Before Rental:** Upload a vehicle panel image to record baseline defects |
-| `POST` | `/inspect/return` | **After Rental:** Compare against checkout baseline, compute RM fuzzy cost, and generate PDF |
-| `GET` | `/reports/{filename}` | Download the generated **AutoScan AI Vehicle Inspection Certificate** (`.pdf`) |
