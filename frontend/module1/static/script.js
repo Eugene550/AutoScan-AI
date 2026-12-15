@@ -235,7 +235,7 @@ function renderInspectionReport(data, title = "AI Inspection Report") {
                                     <td>${Number(d.area_percentage).toFixed(2)}%</td>
                                     <td>
                                         ${d.is_new_damage
-                                            ? '<span class="new-badge">NEW DAMAGE</span>'
+                                            ? '<span class="new-badge">NEW / WORSENED DAMAGE</span>'
                                             : '<span class="muted">Baseline</span>'}
                                     </td>
                                 </tr>
@@ -299,7 +299,7 @@ function renderInspectionReport(data, title = "AI Inspection Report") {
                 <div class="metric-box">
                     <div class="metric-label">Inspection Type</div>
                     <div class="metric-value amber">${escapeHtml(inspType.toUpperCase())}</div>
-                    <div class="history-sub">${totalAccepted} frames analyzed (${totalRejected} rejected)</div>
+                    <div class="history-sub">${totalAccepted} frames accepted (${totalRejected} rejected)</div>
                 </div>
                 <div class="metric-box">
                     <div class="metric-label">Overall Severity</div>
@@ -321,6 +321,7 @@ function renderInspectionReport(data, title = "AI Inspection Report") {
             <div class="zone-report-grid">
                 ${zoneCardsHtml}
             </div>
+            ${inspType === "return" ? `<section class="card valuation-section" style="margin-top:16px" data-inspection-id="${escapeHtml(data.inspection_id)}"><h2>Repair Cost Estimation</h2><p class="muted">Confirm body panels and measured damage areas. Estimates are not final repair quotations.</p><button type="button" class="btn-secondary valuation-load">Load Repair Assessment</button><div class="valuation-content"></div></section>` : ""}
         </div>
     `;
 }
@@ -485,4 +486,80 @@ document.addEventListener("click", event => {
 lightboxClose.addEventListener("click", () => lightbox.classList.add("hidden"));
 lightbox.addEventListener("click", event => {
     if (event.target === lightbox) lightbox.classList.add("hidden");
+});
+
+/* Module 4 valuation */
+async function valuationJson(url, options) {
+    const response = await fetch(url, options);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Request failed.");
+    return data;
+}
+
+document.addEventListener("click", async event => {
+    const button = event.target.closest(".valuation-load");
+    if (!button) return;
+    const section = button.closest(".valuation-section");
+    const content = section.querySelector(".valuation-content");
+    const id = encodeURIComponent(section.dataset.inspectionId);
+    button.disabled = true;
+    content.textContent = "Loading assessment...";
+    try {
+        const [assessment, catalog] = await Promise.all([
+            valuationJson(`/api/valuation/${id}`),
+            valuationJson("/api/body-panels")
+        ]);
+        const defects = assessment.defects;
+        content.innerHTML = `<form class="stack-lg valuation-form" style="margin-top:16px">
+            ${defects.length ? defects.map(d => `<div class="zone-report-card" data-defect-id="${Number(d.defect_id)}">
+                <h3>${escapeHtml(d.zone_name.toUpperCase())} — ${escapeHtml(d.defect_type)}</h3>
+                <p class="muted">AI image area: ${Number(d.area_percentage).toFixed(2)}% (not cm²)</p>
+                <label class="field">Confirmed body panel<select class="valuation-panel" required><option value="">Select panel</option>${catalog.panels.filter(p => p.zone_name === d.zone_name).map(p => `<option value="${Number(p.panel_id)}">${escapeHtml(p.panel_name.replace(/_/g," "))} — RM ${Number(p.part_value).toFixed(2)}</option>`).join("")}</select></label>
+                <label class="field">Measured damage area (cm²)<input class="valuation-area" type="number" min="0.1" max="500" step="any" required></label>
+            </div>`).join("") : '<p class="clean-zone-msg">No new or worsened damage flagged.</p>'}
+            <button type="submit" class="btn-primary">Calculate Repair Cost</button>
+            <div class="valuation-result" role="status"></div>
+            <button type="button" class="btn-secondary valuation-download" disabled>Download Inspection Certificate</button>
+        </form>`;
+        const form = content.querySelector("form");
+        const result = form.querySelector(".valuation-result");
+        const download = form.querySelector(".valuation-download");
+        const calculate = form.querySelector('[type="submit"]');
+        let confirmed = null;
+        let revision = 0;
+        form.addEventListener("input", () => {
+            revision++; confirmed = null; download.disabled = true; result.textContent = "";
+        });
+        form.addEventListener("submit", async e => {
+            e.preventDefault();
+            const current = revision;
+            const payload = {defects: [...form.querySelectorAll("[data-defect-id]")].map(row => ({
+                defect_id: Number(row.dataset.defectId),
+                panel_id: Number(row.querySelector(".valuation-panel").value),
+                surface_area_cm2: Number(row.querySelector(".valuation-area").value)
+            }))};
+            confirmed = null; download.disabled = true; calculate.disabled = true;
+            result.textContent = "Calculating...";
+            try {
+                const data = await valuationJson(`/api/valuation/${id}`, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)});
+                if (revision !== current) return;
+                result.innerHTML = `<div class="metric-box"><h3>Total estimated repair cost</h3><strong class="amber">${escapeHtml(data.total_cost_range)}</strong>${data.defects.map(d => `<p>${escapeHtml(d.panel_name)} — ${escapeHtml(d.defect_type)}: ${escapeHtml(d.cost_range_str)} (${escapeHtml(d.severity_level)})</p>`).join("")}<p class="muted">Based on manually confirmed inputs; not saved permanently.</p></div>`;
+                confirmed = payload; download.disabled = false;
+            } catch (error) { result.textContent = error.message; }
+            finally { calculate.disabled = false; }
+        });
+        download.addEventListener("click", async () => {
+            if (!confirmed) return;
+            download.disabled = true;
+            try {
+                const response = await fetch(`/api/certificate/${id}`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(confirmed)});
+                if (!response.ok) { const error = await response.json(); throw new Error(error.message || "PDF generation failed."); }
+                const url = URL.createObjectURL(await response.blob());
+                const link = document.createElement("a"); link.href = url; link.download = `AutoScan-${section.dataset.inspectionId}.pdf`;
+                document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+            } catch(error) { result.textContent = error.message; }
+            finally { download.disabled = !confirmed; }
+        });
+    } catch(error) { content.textContent = error.message; }
+    finally { button.disabled = false; }
 });

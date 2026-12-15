@@ -1,7 +1,7 @@
 import cv2
 from ultralytics import YOLO
 
-model = YOLO("backend/weights/best_960m.pt")
+model = YOLO("backend/weights/best_640m.pt")
 
 CLASS_CONFIG = {
     "scratch":       {"base": 0.20, "scale": 12.0, "max": 0.65},

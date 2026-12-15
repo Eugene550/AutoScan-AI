@@ -1,12 +1,16 @@
 import os
+from io import BytesIO
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from uuid import uuid4
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, send_file
 from werkzeug.utils import secure_filename
 
 from preprocessing import process_video
 from models import db, Vehicle, Inspection, ZoneAssessment, DetectedDefect
 from inference import analyze_zone_frames, determine_overall_status, get_model
+
+from valuation import get_body_panels, calculate_total_repair_cost, create_inspection_certificate
 
 app = Flask(__name__)
 
@@ -325,6 +329,102 @@ def list_recent_inspections():
     return jsonify({
         "inspections": [insp.to_dict() for insp in inspections]
     })
+
+
+# --- Module 4: Repair valuation and PDF certificate ---
+@app.route('/api/body-panels', methods=['GET'])
+def api_body_panels():
+    try:
+        return jsonify({'panels': get_body_panels(request.args.get('zone'))})
+    except ValueError as error:
+        return jsonify({'message': str(error)}), 400
+    except Exception:
+        app.logger.exception('Body panel lookup failed')
+        return jsonify({'message': 'Body panel catalog unavailable.'}), 500
+
+
+def eligible_defects(inspection):
+    return {
+        d.id: (z.zone_name, d.damage_type.lower())
+        for z in inspection.zones for d in z.defects
+        if d.is_new_damage
+    }
+
+
+def confirmed_inputs(inspection):
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or not isinstance(payload.get('defects'), list):
+        raise ValueError('Provide a defects list.')
+    expected = eligible_defects(inspection)
+    seen = set()
+    confirmed = []
+    for item in payload['defects']:
+        if not isinstance(item, dict):
+            raise ValueError('Invalid defect entry.')
+        defect_id = item.get('defect_id')
+        panel_id = item.get('panel_id')
+        area = item.get('surface_area_cm2')
+        if type(defect_id) is not int or defect_id not in expected or defect_id in seen:
+            raise ValueError('Invalid or duplicate flagged defect.')
+        if type(panel_id) is not int or type(area) not in (int, float):
+            raise ValueError('Select a panel and enter a numeric measured area.')
+        zone, damage = expected[defect_id]
+        confirmed.append({'zone_name': zone, 'defect_type': damage,
+                          'panel_id': panel_id, 'surface_area_cm2': area})
+        seen.add(defect_id)
+    if seen != set(expected):
+        raise ValueError('Confirm every flagged defect before calculating costs.')
+    return confirmed
+
+
+@app.route('/api/valuation/<inspection_id>', methods=['GET', 'POST'])
+def api_valuation(inspection_id):
+    inspection = db.session.get(Inspection, inspection_id)
+    if inspection is None:
+        return jsonify({'message': 'Inspection not found.'}), 404
+    if inspection.inspection_type != 'return':
+        return jsonify({'message': 'Valuation is available for return inspections only.'}), 400
+    try:
+        if request.method == 'GET':
+            return jsonify({'defects': [
+                {'defect_id': d.id, 'zone_name': z.zone_name,
+                 'defect_type': d.damage_type, 'area_percentage': d.area_percentage}
+                for z in inspection.zones for d in z.defects if d.is_new_damage
+            ]})
+        return jsonify(calculate_total_repair_cost(confirmed_inputs(inspection)))
+    except (ValueError, TypeError, OverflowError) as error:
+        return jsonify({'message': str(error)}), 400
+    except Exception:
+        app.logger.exception('Repair valuation failed')
+        return jsonify({'message': 'Repair valuation failed. Check the server log.'}), 500
+
+
+@app.route('/api/certificate/<inspection_id>', methods=['POST'])
+def api_certificate(inspection_id):
+    inspection = db.session.get(Inspection, inspection_id)
+    if inspection is None:
+        return jsonify({'message': 'Inspection not found.'}), 404
+    if inspection.inspection_type != 'return':
+        return jsonify({'message': 'Certificate is available for return inspections only.'}), 400
+    try:
+        confirmed = confirmed_inputs(inspection)
+        with TemporaryDirectory() as folder:
+            output = Path(folder) / 'certificate.pdf'
+            create_inspection_certificate(
+                inspection.vehicle.plate_number,
+                inspection.vehicle.car_model,
+                inspection.created_at.isoformat(),
+                confirmed,
+                output
+            )
+            pdf = BytesIO(output.read_bytes())
+        return send_file(pdf, mimetype='application/pdf', as_attachment=True,
+                         download_name=f'AutoScan-{inspection.id}.pdf')
+    except (ValueError, TypeError, OverflowError) as error:
+        return jsonify({'message': str(error)}), 400
+    except Exception:
+        app.logger.exception('Certificate generation failed')
+        return jsonify({'message': 'Certificate generation failed. Check the server log.'}), 500
 
 
 @app.errorhandler(413)
