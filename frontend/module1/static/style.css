@@ -857,3 +857,102 @@ select:focus {
         color: #334155 !important;
     }
 }
+
+/* =========================================
+   MODULE 4 - REPAIR COST ESTIMATION
+   ========================================= */
+
+.valuation-section {
+    margin-top: 20px;
+    padding: 20px;
+    border: 1px solid var(--amber);
+    border-radius: 14px;
+    background: var(--bg-elevated);
+}
+
+.valuation-section h2 {
+    color: var(--amber);
+    margin-bottom: 12px;
+    font-size: 22px;
+}
+
+.valuation-content {
+    margin-top: 16px;
+}
+
+.valuation-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.valuation-panel,
+.valuation-area {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-size: 14px;
+    box-sizing: border-box;
+}
+
+.valuation-panel:focus,
+.valuation-area:focus {
+    outline: 2px solid var(--amber);
+    border-color: var(--amber);
+}
+
+.valuation-result:not(:empty) {
+    margin-top: 16px;
+    padding: 20px;
+    background: var(--amber-glow);
+    border: 1px solid var(--amber);
+    border-radius: 12px;
+    overflow-x: auto;
+}
+
+.valuation-result h3 {
+    color: var(--amber);
+    margin-bottom: 12px;
+}
+
+.valuation-load,
+.valuation-download {
+    width: 100%;
+    margin-top: 12px;
+}
+
+.valuation-download:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .valuation-section {
+        padding: 14px;
+    }
+
+    .valuation-section h2 {
+        font-size: 18px;
+    }
+
+    .valuation-panel,
+    .valuation-area {
+        font-size: 16px;
+    }
+
+    .valuation-result:not(:empty) {
+        padding: 12px;
+    }
+}
+
+@media print {
+    .valuation-load,
+    .valuation-download,
+    .valuation-form button {
+        display: none !important;
+    }
+}
