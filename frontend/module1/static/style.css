@@ -621,8 +621,14 @@ select:focus {
     align-items: start;
 }
 
+.zone-report-body > div {
+    min-width: 0;
+    max-width: 100%;
+}
+
 .table-wrap {
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
 .results-table {
@@ -668,6 +674,7 @@ select:focus {
     font-size: 0.72rem;
     font-weight: 800;
     letter-spacing: 0.4px;
+    white-space: nowrap;
 }
 
 .clean-zone-msg {
@@ -817,16 +824,32 @@ select:focus {
         grid-template-columns: 1fr;
     }
 
+    .report-meta {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     .search-bar {
         flex-direction: column;
+    }
+
+    .results-table {
+        font-size: 0.8rem;
+    }
+
+    .results-table th,
+    .results-table td {
+        padding: 7px 8px;
+        white-space: nowrap;
     }
 }
 
 /* Clean Print / Save PDF Styling */
 @media print {
     body {
-        background: #ffffff;
-        color: #111827;
+        background: #ffffff !important;
+        color: #111827 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
     }
 
     .topbar,
@@ -839,6 +862,7 @@ select:focus {
         display: none !important;
     }
 
+    .card,
     .report-shell,
     .zone-report-card,
     .metric-box {
@@ -852,8 +876,183 @@ select:focus {
         break-inside: avoid;
     }
 
+    /* Darken muted labels & amber accents for sharp printing */
+    .metric-label,
+    .history-sub,
+    .frame-stats,
+    .preview-caption,
+    .muted {
+        color: #475569 !important;
+    }
+
+    .amber,
+    .zone-report-head h3 {
+        color: #b45309 !important;
+    }
+
+    .step-pill {
+        background: #fef3c7 !important;
+        color: #92400e !important;
+        border-color: #d97706 !important;
+    }
+
+    /* High-contrast status pills & severity tier badges */
+    .status-pass,
+    .tier-minor,
+    .clean-zone-msg {
+        background: #dcfce7 !important;
+        color: #166534 !important;
+        border: 1px solid #86efac !important;
+    }
+
+    .status-minor,
+    .tier-moderate {
+        background: #fef3c7 !important;
+        color: #92400e !important;
+        border: 1px solid #fcd34d !important;
+    }
+
+    .tier-severe {
+        background: #ffedd5 !important;
+        color: #9a3412 !important;
+        border: 1px solid #fdba74 !important;
+    }
+
+    .status-flagged,
+    .tier-critical {
+        background: #fee2e2 !important;
+        color: #991b1b !important;
+        border: 1px solid #fca5a5 !important;
+    }
+
+    /* High-contrast return comparison banners */
+    .alert-banner.danger {
+        background: #fee2e2 !important;
+        color: #991b1b !important;
+        border-left: 4px solid #dc2626 !important;
+    }
+
+    .alert-banner.ok {
+        background: #dcfce7 !important;
+        color: #166534 !important;
+        border-left: 4px solid #16a34a !important;
+    }
+
+    .alert-banner.warn {
+        background: #fef3c7 !important;
+        color: #92400e !important;
+        border-left: 4px solid #d97706 !important;
+    }
+
     .results-table th {
         background: #f1f5f9 !important;
-        color: #334155 !important;
+        color: #1e293b !important;
+    }
+
+    .results-table td {
+        color: #111827 !important;
+    }
+
+    .valuation-load,
+    .valuation-download,
+    .valuation-form button {
+        display: none !important;
+    }
+
+    .preview-caption,
+    .valuation-section,
+    .print-report-btn {
+        display: none !important;
+    }
+}
+
+/* =========================================
+   MODULE 4 - REPAIR COST ESTIMATION
+   ========================================= */
+
+.valuation-section {
+    margin-top: 20px;
+    padding: 20px;
+    border: 1px solid var(--amber);
+    border-radius: 14px;
+    background: var(--bg-elevated);
+}
+
+.valuation-section h2 {
+    color: var(--amber);
+    margin-bottom: 12px;
+    font-size: 22px;
+}
+
+.valuation-content {
+    margin-top: 16px;
+}
+
+.valuation-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.valuation-panel,
+.valuation-area {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-size: 14px;
+    box-sizing: border-box;
+}
+
+.valuation-panel:focus,
+.valuation-area:focus {
+    outline: 2px solid var(--amber);
+    border-color: var(--amber);
+}
+
+.valuation-result:not(:empty) {
+    margin-top: 16px;
+    padding: 20px;
+    background: var(--amber-glow);
+    border: 1px solid var(--amber);
+    border-radius: 12px;
+    overflow-x: auto;
+}
+
+.valuation-result h3 {
+    color: var(--amber);
+    margin-bottom: 12px;
+}
+
+.valuation-load,
+.valuation-download {
+    width: 100%;
+    margin-top: 12px;
+}
+
+.valuation-download:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .valuation-section {
+        padding: 14px;
+    }
+
+    .valuation-section h2 {
+        font-size: 18px;
+    }
+
+    .valuation-panel,
+    .valuation-area {
+        font-size: 16px;
+    }
+
+    .valuation-result:not(:empty) {
+        padding: 12px;
     }
 }

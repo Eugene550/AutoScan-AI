@@ -8,8 +8,8 @@ env/
 
 # Local databases & generated PDFs
 *.db
-backend/reports/*.pdf
-shared_outputs/
+!backend/database/autoscan.db
+frontend/module1/instance/
 
 # Runtime uploads, extracted frames & YOLO test runs
 frontend/module1/uploads/

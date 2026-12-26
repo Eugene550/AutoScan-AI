@@ -202,5 +202,15 @@
 
     <script src="{{ url_for('static', filename='script.js') }}"></script>
 
+    <!-- Enable Print / Save PDF button inside dynamically generated reports -->
+    <script>
+        document.addEventListener("click", function (e) {
+            const btn = e.target.closest(".report-header .btn-ghost");
+            if (btn) {
+                window.print();
+            }
+        });
+    </script>
+
 </body>
 </html>

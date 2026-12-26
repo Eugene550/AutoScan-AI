@@ -1,16 +1,26 @@
 import os
+import sys
+from io import BytesIO
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from uuid import uuid4
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, send_file
 from werkzeug.utils import secure_filename
 
 from preprocessing import process_video
 from models import db, Vehicle, Inspection, ZoneAssessment, DetectedDefect
 from inference import analyze_zone_frames, determine_overall_status, get_model
 
+BASE_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = BASE_DIR.parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from backend.fuzzy.fuzzy_engine import AutoScanFuzzyEngine
+from backend.fuzzy.pdf_generator import generate_inspection_pdf
+
 app = Flask(__name__)
 
-BASE_DIR = Path(__file__).resolve().parent
 UPLOAD_FOLDER = BASE_DIR / "uploads"
 FRAME_FOLDER = BASE_DIR / "frames"
 RESULT_FOLDER = BASE_DIR / "static" / "results"
@@ -35,6 +45,67 @@ ALLOWED_EXTENSIONS = {".mp4", ".mov", ".avi", ".webm", ".mkv"}
 
 # Flag an existing defect as new/worsened on return if severity rises by >= 0.15
 SEVERITY_INCREASE_THRESHOLD = 0.15
+
+_fuzzy_engine = AutoScanFuzzyEngine()
+
+# Default Malaysian part replacement values (RM) per zone from backend/db.py
+ZONE_PART_VALUE_RM = {
+    "front": 450.0,   # Front bumper / assembly
+    "left": 750.0,    # Left door / side panel
+    "right": 750.0,   # Right door / side panel
+    "rear": 420.0,    # Rear bumper / assembly
+    "upper": 950.0,   # Roof panel / windshield
+}
+
+ZONE_DEFAULT_PANEL = {
+    "front": "front_zone_panel",
+    "left": "left_side_panel",
+    "right": "right_side_panel",
+    "rear": "rear_zone_panel",
+    "upper": "upper_roof_panel",
+}
+
+
+def attach_fuzzy_cost(defect_dict, zone_name):
+    """Run Module 4 Mamdani FIS on a defect dict and attach RM cost estimates."""
+    area_pct = float(defect_dict.get("area_percentage", 1.0))
+    # Convert frame mask % (~1.5 m2 zone view = 15,000 cm2) to estimated cm2
+    est_area_cm2 = round(max(5.0, area_pct * 150.0), 2)
+    part_val_rm = ZONE_PART_VALUE_RM.get(zone_name.lower(), 500.0)
+
+    fuzzy_res = _fuzzy_engine.evaluate_damage(
+        defect_type_str=defect_dict["damage_type"],
+        surface_area_cm2=est_area_cm2,
+        part_value_rm=part_val_rm,
+    )
+    defect_dict["estimated_cost_min_rm"] = fuzzy_res["estimated_cost_min_rm"]
+    defect_dict["estimated_cost_max_rm"] = fuzzy_res["estimated_cost_max_rm"]
+    defect_dict["cost_range_str"] = fuzzy_res["cost_range_str"]
+    return defect_dict
+
+
+def enrich_inspection_payload(payload):
+    """Attach fuzzy RM costs per defect and compute total billable RM range."""
+    total_min = 0.0
+    total_max = 0.0
+    insp_type = (payload.get("inspection_type") or "").lower()
+    zone_list = payload.get("results") or payload.get("zones") or []
+
+    for z in zone_list:
+        z_name = z.get("zone") or z.get("zone_name") or "front"
+        for d in z.get("defects", []):
+            attach_fuzzy_cost(d, z_name)
+            # On Return inspections, bill only NEW DAMAGE; on Checkout, show baseline valuation
+            if insp_type != "return" or d.get("is_new_damage"):
+                total_min += d["estimated_cost_min_rm"]
+                total_max += d["estimated_cost_max_rm"]
+
+    payload["total_cost_min_rm"] = round(total_min, 0)
+    payload["total_cost_max_rm"] = round(total_max, 0)
+    payload["total_cost_range_str"] = (
+        f"RM {total_min:.0f} – {total_max:.0f}" if total_max > 0 else "RM 0"
+    )
+    return payload
 
 
 def get_checkout_baseline_map(vehicle_id):
@@ -275,7 +346,7 @@ def inspect():
 
         db.session.commit()
 
-        return jsonify({
+        return jsonify(enrich_inspection_payload({
             "message": "AI vehicle inspection completed successfully!",
             "inspection_id": inspection.id,
             "plate": vehicle.plate_number,
@@ -289,7 +360,7 @@ def inspect():
             "total_frames": total_frames,
             "total_rejected": total_rejected,
             "results": zone_outputs,
-        })
+        }))
 
     except Exception as error:
         db.session.rollback()
@@ -311,7 +382,7 @@ def get_vehicle_history(plate):
 
     return jsonify({
         "vehicle": vehicle.to_dict(),
-        "inspections": [insp.to_dict() for insp in vehicle.inspections],
+        "inspections": [enrich_inspection_payload(insp.to_dict()) for insp in vehicle.inspections],
     })
 
 
@@ -323,8 +394,63 @@ def list_recent_inspections():
         .all()
     )
     return jsonify({
-        "inspections": [insp.to_dict() for insp in inspections]
+        "inspections": [enrich_inspection_payload(insp.to_dict()) for insp in inspections]
     })
+
+
+# --- Module 4: 1-Click Automatic PDF Certificate ---
+@app.route("/api/certificate/<inspection_id>", methods=["GET", "POST"])
+def api_certificate(inspection_id):
+    inspection = db.session.get(Inspection, inspection_id)
+    if inspection is None:
+        return jsonify({"message": "Inspection not found."}), 404
+    if inspection.inspection_type != "return":
+        return jsonify({"message": "Certificate is available for return inspections only."}), 400
+
+    try:
+        pdf_defects = []
+        for z in inspection.zones:
+            z_name = z.zone_name.lower()
+            part_val_rm = ZONE_PART_VALUE_RM.get(z_name, 500.0)
+            panel_name = ZONE_DEFAULT_PANEL.get(z_name, f"{z_name}_panel")
+
+            for d in z.defects:
+                if not d.is_new_damage:
+                    continue
+                area_pct = float(d.area_percentage or 1.0)
+                est_area_cm2 = round(max(5.0, area_pct * 150.0), 2)
+                pdf_defects.append({
+                    "zone_name": z_name,
+                    "panel_name": panel_name,
+                    "defect_type": d.damage_type.lower(),
+                    "surface_area": est_area_cm2,
+                    "part_value": part_val_rm,
+                })
+
+        inspection_data = {
+            "vehicle_id": inspection.vehicle.plate_number,
+            "vehicle_model": inspection.vehicle.car_model,
+            "inspection_timestamp": (
+                inspection.created_at.isoformat() if inspection.created_at else ""
+            ),
+            "customer_name": "N/A",
+            "new_defects": pdf_defects,
+        }
+
+        with TemporaryDirectory() as folder:
+            output = Path(folder) / "certificate.pdf"
+            generate_inspection_pdf(inspection_data, str(output))
+            pdf = BytesIO(output.read_bytes())
+
+        return send_file(
+            pdf,
+            mimetype="application/pdf",
+            as_attachment=True,
+            download_name=f"AutoScan-{inspection.id}.pdf",
+        )
+    except Exception:
+        app.logger.exception("Certificate generation failed")
+        return jsonify({"message": "Certificate generation failed. Check the server log."}), 500
 
 
 @app.errorhandler(413)

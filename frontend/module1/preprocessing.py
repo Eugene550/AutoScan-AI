@@ -10,61 +10,62 @@ BLUR_THRESHOLD = 15
 MIN_BRIGHTNESS = 40
 MAX_BRIGHTNESS = 220
 
+# Toggle glare suppression on/off for A/B testing
+SUPPRESS_GLARE = True
+
+
+def suppress_glare(frame):
+    """
+    Softly compresses specular highlights on chrome/paint using the LAB L-channel
+    and applies mild local contrast enhancement so real scratches remain sharp.
+    """
+    lab = cv2.cvtColor(frame, cv2.COLOR_BGR2LAB)
+    l_chan, a_chan, b_chan = cv2.split(lab)
+
+    # 1. Softly compress blown-out specular peaks (pixels brighter than 210)
+    l_float = l_chan.astype(np.float32)
+    mask = l_float > 210.0
+    l_float[mask] = 210.0 + (l_float[mask] - 210.0) * 0.35
+    l_clamped = np.clip(l_float, 0, 255).astype(np.uint8)
+
+    # 2. Gentle CLAHE to preserve edge contrast of real scratches/cracks
+    clahe = cv2.createCLAHE(clipLimit=1.5, tileGridSize=(8, 8))
+    l_enhanced = clahe.apply(l_clamped)
+
+    merged = cv2.merge((l_enhanced, a_chan, b_chan))
+    return cv2.cvtColor(merged, cv2.COLOR_LAB2BGR)
+
 
 def check_quality(frame):
-
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-
-    blur_score = cv2.Laplacian(
-        gray, cv2.CV_64F
-    ).var()
-
+    blur_score = cv2.Laplacian(gray, cv2.CV_64F).var()
     brightness = np.mean(gray)
     print(f"Blur score: {blur_score:.2f} | Brightness: {brightness:.2f}")
 
     if blur_score < BLUR_THRESHOLD:
         return False, "Blurry frame"
-
     if brightness < MIN_BRIGHTNESS:
         return False, "Too dark"
-
     if brightness > MAX_BRIGHTNESS:
         return False, "Overexposed"
-
     return True, "Accepted"
 
 
 def preprocess_frame(frame):
+    if SUPPRESS_GLARE:
+        frame = suppress_glare(frame)
 
     height, width = frame.shape[:2]
-
-    scale = min(
-        IMAGE_SIZE / width,
-        IMAGE_SIZE / height
-    )
-
+    scale = min(IMAGE_SIZE / width, IMAGE_SIZE / height)
     new_width = max(1, round(width * scale))
     new_height = max(1, round(height * scale))
 
-    resized = cv2.resize(
-        frame,
-        (new_width, new_height)
-    )
-
-    canvas = np.full(
-        (IMAGE_SIZE, IMAGE_SIZE, 3),
-        114,
-        dtype=np.uint8
-    )
+    resized = cv2.resize(frame, (new_width, new_height))
+    canvas = np.full((IMAGE_SIZE, IMAGE_SIZE, 3), 114, dtype=np.uint8)
 
     x = (IMAGE_SIZE - new_width) // 2
     y = (IMAGE_SIZE - new_height) // 2
-
-    canvas[
-        y:y + new_height,
-        x:x + new_width
-    ] = resized
-
+    canvas[y:y + new_height, x:x + new_width] = resized
     return canvas
 
 

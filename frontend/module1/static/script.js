@@ -34,9 +34,15 @@ function escapeHtml(value) {
 
 function formatDateTime(isoString) {
     if (!isoString) return "Just now";
-    const date = new Date(isoString);
+    const str = String(isoString).trim();
+    const hasZone = /Z|[+-]\d{2}:\d{2}$/.test(str);
+    const utcStr = hasZone ? str : str.replace(" ", "T") + "Z";
+    const date = new Date(utcStr);
     if (Number.isNaN(date.getTime())) return isoString;
-    return date.toLocaleString();
+    return date.toLocaleString("en-MY", {
+        timeZone: "Asia/Kuala_Lumpur",
+        hour12: true,
+    });
 }
 
 function formatFileSize(bytes) {
@@ -58,6 +64,23 @@ function getTierClass(tier) {
         case "moderate": return "tier-moderate";
         default: return "tier-minor";
     }
+}
+
+function getSeverityRangeFromTier(tier) {
+    switch ((tier || "").toLowerCase()) {
+        case "critical": return "0.85 – 1.00";
+        case "severe": return "0.60 – 0.84";
+        case "moderate": return "0.35 – 0.59";
+        default: return "0.00 – 0.34";
+    }
+}
+
+function getSeverityRangeFromScore(score) {
+    const val = Number(score || 0);
+    if (val >= 0.85) return "0.85 – 1.00 (Critical)";
+    if (val >= 0.60) return "0.60 – 0.84 (Severe)";
+    if (val >= 0.35) return "0.35 – 0.59 (Moderate)";
+    return "0.00 – 0.34 (Minor)";
 }
 
 /* ---------------- Tab Switching ---------------- */
@@ -165,7 +188,6 @@ function renderInspectionReport(data, title = "AI Inspection Report") {
     const model = data.model || data.car_model || "N/A";
     const inspType = (data.inspection_type || "").toLowerCase();
     const overallStatus = data.overall_status || "Pass";
-    const overallSeverity = Number(data.overall_severity || 0).toFixed(2);
     const zoneList = data.results || data.zones || [];
 
     const totalAccepted = data.total_frames != null
@@ -219,6 +241,7 @@ function renderInspectionReport(data, title = "AI Inspection Report") {
                                 <th>Severity</th>
                                 <th>Tier</th>
                                 <th>Area %</th>
+                                <th>Est. Cost</th>
                                 <th>Status</th>
                             </tr>
                         </thead>
@@ -226,16 +249,17 @@ function renderInspectionReport(data, title = "AI Inspection Report") {
                             ${item.defects.map(d => `
                                 <tr>
                                     <td><strong>${escapeHtml(d.damage_type)}</strong></td>
-                                    <td><strong>${Number(d.severity_score).toFixed(2)}</strong></td>
+                                    <td style="white-space: nowrap;"><strong>${escapeHtml(getSeverityRangeFromTier(d.severity_tier))}</strong></td>
                                     <td>
                                         <span class="tier-badge ${getTierClass(d.severity_tier)}">
                                             ${escapeHtml(d.severity_tier)}
                                         </span>
                                     </td>
-                                    <td>${Number(d.area_percentage).toFixed(2)}%</td>
+                                    <td style="white-space: nowrap;">${Number(d.area_percentage).toFixed(2)}%</td>
+                                    <td style="white-space: nowrap;"><strong>${escapeHtml(d.cost_range_str || "N/A")}</strong></td>
                                     <td>
                                         ${d.is_new_damage
-                                            ? '<span class="new-badge">NEW DAMAGE</span>'
+                                            ? '<span class="new-badge">NEW / WORSENED</span>'
                                             : '<span class="muted">Baseline</span>'}
                                     </td>
                                 </tr>
@@ -303,8 +327,8 @@ function renderInspectionReport(data, title = "AI Inspection Report") {
                 </div>
                 <div class="metric-box">
                     <div class="metric-label">Overall Severity</div>
-                    <div class="metric-value">${overallSeverity} / 1.00</div>
-                    <div class="history-sub">Scale: 0.00 (Clean) – 1.00</div>
+                    <div class="metric-value">${escapeHtml(getSeverityRangeFromScore(data.overall_severity))}</div>
+                    <div class="history-sub">Range: 0.00 (Clean) – 1.00</div>
                 </div>
                 <div class="metric-box">
                     <div class="metric-label">Overall Status</div>
@@ -314,6 +338,11 @@ function renderInspectionReport(data, title = "AI Inspection Report") {
                         </span>
                     </div>
                 </div>
+                <div class="metric-box">
+                    <div class="metric-label">Est. Repair Cost</div>
+                    <div class="metric-value amber">${escapeHtml(data.total_cost_range_str || "RM 0")}</div>
+                    <div class="history-sub">Mamdani Fuzzy FIS (MYR)</div>
+                </div>
             </div>
 
             ${comparisonBanner}
@@ -321,6 +350,17 @@ function renderInspectionReport(data, title = "AI Inspection Report") {
             <div class="zone-report-grid">
                 ${zoneCardsHtml}
             </div>
+
+            ${inspType === "return" ? `
+                <section class="card valuation-section" style="margin-top:16px" data-inspection-id="${escapeHtml(data.inspection_id)}">
+                    <h2>Inspection Certificate</h2>
+                    <p class="muted">Download the official PDF certificate with all flagged new/worsened defects and indicative MYR repair estimates. Estimates are not final workshop quotations.</p>
+                    <button type="button" class="btn-secondary valuation-download valuation-download-auto">
+                        Download Inspection Certificate (PDF)
+                    </button>
+                    <div class="valuation-result" role="status"></div>
+                </section>
+            ` : ""}
         </div>
     `;
 }
@@ -405,7 +445,7 @@ function renderHistoryItems(inspections) {
                     ${escapeHtml(insp.overall_status)}
                 </span>
                 <div class="history-sub" style="margin-top: 4px;">
-                    Severity: <strong>${Number(insp.overall_severity || 0).toFixed(2)}</strong>
+                    Severity: <strong>${escapeHtml(getSeverityRangeFromScore(insp.overall_severity))}</strong>
                 </div>
             </div>
         </div>
@@ -485,4 +525,40 @@ document.addEventListener("click", event => {
 lightboxClose.addEventListener("click", () => lightbox.classList.add("hidden"));
 lightbox.addEventListener("click", event => {
     if (event.target === lightbox) lightbox.classList.add("hidden");
+});
+
+/* ---------------- Module 4: 1-Click Automatic PDF Certificate ---------------- */
+document.addEventListener("click", async event => {
+    const button = event.target.closest(".valuation-download-auto");
+    if (!button) return;
+
+    const section = button.closest(".valuation-section");
+    const result = section.querySelector(".valuation-result");
+    const inspectionId = section.dataset.inspectionId;
+
+    button.disabled = true;
+    button.textContent = "Generating PDF...";
+    result.textContent = "";
+
+    try {
+        const response = await fetch(`/api/certificate/${encodeURIComponent(inspectionId)}`);
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.message || "PDF generation failed.");
+        }
+
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `AutoScan-${inspectionId}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+        result.textContent = error.message;
+    } finally {
+        button.disabled = false;
+        button.textContent = "Download Inspection Certificate (PDF)";
+    }
 });
