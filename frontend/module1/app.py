@@ -4,12 +4,12 @@ from io import BytesIO
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from uuid import uuid4
-from flask import Flask, render_template, request, jsonify, send_file
 from werkzeug.utils import secure_filename
 
 from preprocessing import process_video
 from models import db, Vehicle, Inspection, ZoneAssessment, DetectedDefect
 from inference import analyze_zone_frames, determine_overall_status, get_model
+from flask import Flask, render_template, request, jsonify, send_file, send_from_directory
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parents[1]
@@ -458,6 +458,15 @@ def file_too_large(error):
     return jsonify({
         "message": "Total upload size exceeds 500 MB."
     }), 413
+
+
+@app.route("/manifest.json")
+def manifest():
+    return send_from_directory("static", "manifest.json", mimetype="application/manifest+json")
+
+@app.route("/sw.js")
+def service_worker():
+    return send_from_directory("static", "sw.js", mimetype="application/javascript")
 
 
 if __name__ == "__main__":

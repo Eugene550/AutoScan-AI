@@ -5,6 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AutoScan AI | Vehicle Damage Inspection</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#ff6b00">
+
+    <!-- iOS Home Screen Support -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="AutoScan AI">
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
 </head>
 <body>
 
@@ -100,7 +109,7 @@
                             </div>
                             <h3>Front View</h3>
                             <p>Bonnet, grille, headlights &amp; front bumper.</p>
-                            <input type="file" name="front" accept="video/*" capture="environment" required>
+                            <input type="file" name="front" accept="video/*" required>
                             <span class="file-meta" data-zone-file="front">Tap to record or upload</span>
                         </label>
 
@@ -111,7 +120,7 @@
                             </div>
                             <h3>Left Side</h3>
                             <p>Left fenders, doors, mirrors &amp; side skirts.</p>
-                            <input type="file" name="left" accept="video/*" capture="environment" required>
+                            <input type="file" name="left" accept="video/*" required>
                             <span class="file-meta" data-zone-file="left">Tap to record or upload</span>
                         </label>
 
@@ -122,7 +131,7 @@
                             </div>
                             <h3>Right Side</h3>
                             <p>Right fenders, doors, mirrors &amp; side skirts.</p>
-                            <input type="file" name="right" accept="video/*" capture="environment" required>
+                            <input type="file" name="right" accept="video/*" required>
                             <span class="file-meta" data-zone-file="right">Tap to record or upload</span>
                         </label>
 
@@ -133,7 +142,7 @@
                             </div>
                             <h3>Rear View</h3>
                             <p>Boot, taillights, rear glass &amp; rear bumper.</p>
-                            <input type="file" name="rear" accept="video/*" capture="environment" required>
+                            <input type="file" name="rear" accept="video/*" required>
                             <span class="file-meta" data-zone-file="rear">Tap to record or upload</span>
                         </label>
 
@@ -144,7 +153,7 @@
                             </div>
                             <h3>Upper View</h3>
                             <p>Roof panel, pillars &amp; upper windshield edge.</p>
-                            <input type="file" name="upper" accept="video/*" capture="environment" required>
+                            <input type="file" name="upper" accept="video/*" required>
                             <span class="file-meta" data-zone-file="upper">Tap to record or upload</span>
                         </label>
                     </div>
@@ -212,5 +221,14 @@
         });
     </script>
 
+    <script>
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", () => {
+            navigator.serviceWorker.register("/sw.js")
+                .then(() => console.log("AutoScan AI PWA ready"))
+                .catch((err) => console.error("SW registration failed:", err));
+            });
+        }
+    </script>
 </body>
 </html>
